@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+
+<header th:fragment="cabecalho(paginaAtiva)" class="topo">
+  <div class="topo-interno">
+    <a class="marca" th:href="@{/}">
+      <img class="marca-logo" th:src="@{/img/logo-mscn.png}" alt="MSCN Brazil Technology">
+      <span class="marca-divisor"></span>
+      <span class="marca-modulo">
+        <strong>Gestão de Componentes</strong>
+        <small>Almoxarifado Técnico</small>
+      </span>
+    </a>
+
+    <nav class="nav-topo" aria-label="Navegação principal">
+      <a th:href="@{/}" th:classappend="${paginaAtiva == 'dashboard' ? 'ativo' : ''}">Visão Geral</a>
+      <a th:href="@{/componentes}" th:classappend="${paginaAtiva == 'componentes' ? 'ativo' : ''}">Componentes</a>
+      <a sec:authorize="hasAnyRole('ADMIN','OPERADOR')"
+         th:href="@{/movimentacoes}"
+         th:classappend="${paginaAtiva == 'movimentacoes' ? 'ativo' : ''}">Movimentações</a>
+      <a sec:authorize="hasAnyRole('ADMIN','OPERADOR')"
+         th:href="@{/estacao-operacao}"
+         th:classappend="${paginaAtiva == 'estacao' ? 'ativo' : ''}">Estação Raio-X / IA</a>
+      <a sec:authorize="hasAnyRole('ADMIN','OPERADOR')"
+         th:href="@{/kitting}"
+         th:classappend="${paginaAtiva == 'kitting' ? 'ativo' : ''}">Kitting OP (FIFO)</a>
+      <a sec:authorize="hasAnyRole('ADMIN','COMPRAS')"
+         th:href="@{/reposicao}"
+         th:classappend="${paginaAtiva == 'reposicao' ? 'ativo' : ''}">Reposição</a>
+    </nav>
+
+    <div class="usuario-topo" sec:authorize="isAuthenticated()">
+      <span class="usuario-badge">
+        <strong sec:authentication="name">usuário</strong>
+        <small sec:authorize="hasRole('ADMIN')">Gestor</small>
+        <small sec:authorize="hasRole('OPERADOR')">Operador</small>
+        <small sec:authorize="hasRole('COMPRAS')">Compras</small>
+      </span>
+      <form th:action="@{/logout}" method="post">
+        <button type="submit" class="botao secundario btn-sair">Sair</button>
+      </form>
+    </div>
+  </div>
+</header>
+
+<footer th:fragment="rodape">
+  MSCN Brazil Technology • Gestão de Componentes Eletrônicos e Estoque Turn-key
+</footer>
+
+</body>
+</html>

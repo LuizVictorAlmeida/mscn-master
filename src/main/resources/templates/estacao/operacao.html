@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-BR"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <title>Estação Raio-X / IA | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho(${paginaAtiva})}"></header>
+
+<main class="container">
+  <section class="cabecalho">
+    <div>
+      <span class="sobretitulo">Bancada SMT • Fluxo On-Demand</span>
+      <h1>Estação de Validação Raio-X &amp; OCR</h1>
+      <p>Aferição exata de carretéis por Raio-X, identificação por UID DataMatrix e migração on-demand sem parada de fábrica.</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <a class="botao secundario" th:href="@{/componentes}">Catálogo de Carretéis</a>
+      <a class="botao secundario" th:href="@{/movimentacoes}">Histórico de Movimentações</a>
+    </div>
+  </section>
+
+  <section class="resumo">
+    <div class="resumo-card destaque">
+      <span>Carretéis rastreados (UID)</span>
+      <strong th:text="${totalCarreteis}">0</strong>
+      <small>Identidade digital ativa</small>
+    </div>
+    <div class="resumo-card alerta-card">
+      <span>Carretéis fracionados</span>
+      <strong th:text="${totalFracionados}">0</strong>
+      <small>Prioridade de consumo (FIFO)</small>
+    </div>
+    <div class="resumo-card">
+      <span>Migrados On-Demand</span>
+      <strong th:text="${totalMigradosOnDemand}">0</strong>
+      <small>Convertidos no giro de linha</small>
+    </div>
+    <div class="resumo-card">
+      <span>Próximo endereço livre</span>
+      <strong class="codigo kpi-mono" th:text="${enderecoSugerido}">RUA-A-PRAT-01-NV-01</strong>
+      <small>Alocação WMS sugerida</small>
+    </div>
+  </section>
+
+  <div th:if="${sucesso}" class="alerta sucesso" th:text="${sucesso}"></div>
+  <div th:if="${erro}" class="alerta erro" th:text="${erro}"></div>
+
+  <div th:if="${resultadoRetorno != null}" class="painel resultado-estacao-card">
+    <div class="painel-topo">
+      <div>
+        <span class="sobretitulo">Conferência Concluída</span>
+        <h2 th:text="${'Carretel ' + resultadoRetorno.uid() + ' atualizado'}">Carretel atualizado</h2>
+        <p th:text="${resultadoRetorno.nome() + ' • P/N: ' + (resultadoRetorno.partNumber() != null ? resultadoRetorno.partNumber() : '—')}"></p>
+      </div>
+      <button th:if="${componenteEtiqueta != null}"
+              type="button"
+              class="botao primario btn-abrir-etiqueta"
+              th:attr="data-uid=${componenteEtiqueta.uid},
+                       data-pn=${componenteEtiqueta.partNumber != null ? componenteEtiqueta.partNumber : componenteEtiqueta.codigo},
+                       data-lote=${componenteEtiqueta.lote != null ? componenteEtiqueta.lote : '—'},
+                       data-qtd=${componenteEtiqueta.quantidade},
+                       data-fabricante=${componenteEtiqueta.fabricante != null ? componenteEtiqueta.fabricante : '—'},
+                       data-endereco=${componenteEtiqueta.enderecoEstoque != null ? componenteEtiqueta.enderecoEstoque : componenteEtiqueta.localizacao},
+                       data-condicao=${componenteEtiqueta.statusCarretel}">Reimprimir Etiqueta 2D</button>
+    </div>
+    <div class="resultado-metricas">
+      <div>
+        <span class="subtexto">Saldo anterior</span>
+        <strong class="codigo" th:text="${resultadoRetorno.saldoAnterior() + ' un.'}">0 un.</strong>
+      </div>
+      <div>
+        <span class="subtexto">Leitura Raio-X</span>
+        <strong class="codigo" th:text="${resultadoRetorno.saldoNovo() + ' un.'}">0 un.</strong>
+      </div>
+      <div>
+        <span class="subtexto">Variação aferida</span>
+        <strong class="codigo" th:text="${(resultadoRetorno.variacao() > 0 ? '+' : '') + resultadoRetorno.variacao() + ' un.'}">0 un.</strong>
+      </div>
+      <div>
+        <span class="subtexto">Condição atual</span>
+        <span class="status"
+              th:classappend="${resultadoRetorno.carretelAberto() ? ' badge-fracionado' : ' badge-lacrado'}"
+              th:text="${resultadoRetorno.carretelAberto() ? 'FRACIONADO' : 'LACRADO'}"></span>
+      </div>
+      <div>
+        <span class="subtexto">Endereço de retorno</span>
+        <span class="endereco-tag" th:text="${resultadoRetorno.enderecoEstoque()}">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div th:if="${abrirModalEtiqueta != null and abrirModalEtiqueta and componenteEtiqueta != null}"
+       id="autoAbrirEtiquetaData"
+       hidden
+       th:attr="data-uid=${componenteEtiqueta.uid},
+                data-pn=${componenteEtiqueta.partNumber != null ? componenteEtiqueta.partNumber : componenteEtiqueta.codigo},
+                data-lote=${componenteEtiqueta.lote != null ? componenteEtiqueta.lote : '—'},
+                data-qtd=${componenteEtiqueta.quantidade},
+                data-fabricante=${componenteEtiqueta.fabricante != null ? componenteEtiqueta.fabricante : '—'},
+                data-endereco=${componenteEtiqueta.enderecoEstoque != null ? componenteEtiqueta.enderecoEstoque : componenteEtiqueta.localizacao},
+                data-condicao=${componenteEtiqueta.statusCarretel}"></div>
+
+  <section class="painel">
+    <div class="passo-header">
+      <span class="passo-num">PASSO 1</span>
+      <div>
+        <h2>Contagem por Raio-X (Máquina de Bancada)</h2>
+        <p>Informe ou simule a quantidade exata de componentes aferida no carretel.</p>
+      </div>
+    </div>
+
+    <div class="rx-bar">
+      <div class="campo rx-input-wrap">
+        <label for="quantidadeRaioXGlobal">Quantidade aferida no Raio-X (unidades) *</label>
+        <input id="quantidadeRaioXGlobal" type="number" min="0" class="input-mono input-rx" placeholder="Ex.: 1750">
+      </div>
+      <div class="rx-acoes">
+        <button type="button" id="btnSimularRx" class="botao secundario">Simular Leitura Raio-X</button>
+        <span id="rxStatusBadge" class="status badge-lacrado">Aguardando leitura</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="painel">
+    <div class="passo-header">
+      <span class="passo-num">PASSO 2</span>
+      <div>
+        <h2>Este carretel já possui etiqueta UID MSCN?</h2>
+        <p>Selecione o fluxo conforme a etiqueta presente no carretel posicionado na estação.</p>
+      </div>
+    </div>
+
+    <div class="decisao-grid" role="tablist" aria-label="Fluxo de identificação do carretel">
+      <button type="button" id="btnOptA" class="decisao-btn ativo" aria-pressed="true">
+        <strong>SIM — Carretel já cadastrado (Retorno de Linha / Conferência)</strong>
+        <span>Bipe ou digite o UID MSCN-XXXXXX para atualizar o saldo real e registrar retorno.</span>
+      </button>
+      <button type="button" id="btnOptB" class="decisao-btn" aria-pressed="false">
+        <strong>NÃO — Recebimento Novo ou Estoque Antigo (OCR On-Demand)</strong>
+        <span>Leia a etiqueta original de fábrica via OCR, gere o UID DataMatrix 2D e aloque o endereço.</span>
+      </button>
+    </div>
+
+    <!-- OPÇÃO A: CARRETEL JÁ POSSUI UID -->
+    <div id="painelOpcaoA" class="fluxo-panel">
+      <form th:action="@{/estacao-operacao/atualizar-uid}" method="post" id="formOpcaoA">
+        <input type="hidden" name="quantidadeRaioX" id="rxHiddenA">
+
+        <div class="form-grid">
+          <div class="campo">
+            <label for="uidInput">UID da Etiqueta DataMatrix *</label>
+            <div class="input-com-btn">
+              <input id="uidInput" name="uid" type="text" class="input-mono" placeholder="Ex.: MSCN-A101M1" required>
+              <button type="button" id="btnConsultarUid" class="botao secundario">Consultar UID</button>
+            </div>
+            <div class="chips-uid">
+              <span class="ajuda">Testar UID:</span>
+              <button type="button" class="chip-uid" data-uid="MSCN-A101M1">MSCN-A101M1</button>
+              <button type="button" class="chip-uid" data-uid="MSCN-B201Y1">MSCN-B201Y1</button>
+              <button type="button" class="chip-uid" data-uid="MSCN-C301T1">MSCN-C301T1</button>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label for="observacaoUid">Observação / Ordem de Produção (opcional)</label>
+            <input id="observacaoUid" name="observacao" type="text" maxlength="140" placeholder="Ex.: Retorno OP-2048 Linha SMT-01">
+          </div>
+        </div>
+
+        <div id="uidPreviewBox" class="preview-uid-card" hidden>
+          <div class="preview-uid-topo">
+            <div>
+              <span class="sobretitulo">Carretel Localizado</span>
+              <h3 id="prevNome">—</h3>
+            </div>
+            <span id="prevStatusBadge" class="status badge-lacrado">LACRADO</span>
+          </div>
+          <div class="resultado-metricas">
+            <div>
+              <span class="subtexto">Part Number</span>
+              <strong id="prevPn" class="codigo">—</strong>
+            </div>
+            <div>
+              <span class="subtexto">Fabricante / Lote</span>
+              <strong id="prevFabLote">—</strong>
+            </div>
+            <div>
+              <span class="subtexto">Endereço</span>
+              <span id="prevEndereco" class="endereco-tag">—</span>
+            </div>
+            <div>
+              <span class="subtexto">Saldo no Sistema</span>
+              <strong id="prevSaldoAtual" class="codigo">0 un.</strong>
+            </div>
+            <div>
+              <span class="subtexto">Novo Saldo (Raio-X)</span>
+              <strong id="prevSaldoNovo" class="codigo">—</strong>
+            </div>
+            <div>
+              <span class="subtexto">Efeito Operacional</span>
+              <strong id="prevEfeito" class="codigo">Aguardando RX</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="uidErroBox" class="alerta erro" hidden></div>
+
+        <div class="acoes-form separador">
+          <button type="submit" class="botao primario">Confirmar Conferência Raio-X</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- OPÇÃO B: RECEBIMENTO NOVO OU MIGRAÇÃO ON-DEMAND -->
+    <div id="painelOpcaoB" class="fluxo-panel" hidden>
+      <form th:action="@{/estacao-operacao/cadastrar-on-demand}" method="post" enctype="multipart/form-data" id="formOpcaoB">
+        <input type="hidden" name="quantidadeRaioX" id="rxHiddenB">
+
+        <div class="ocr-grid">
+          <div class="ocr-col-entrada">
+            <h3>Captura da Etiqueta Original (OCR / IA)</h3>
+            <p class="ajuda">Envie a imagem da etiqueta de fábrica ou cole o texto lido pelo leitor/OCR.</p>
+
+            <div class="campo">
+              <label for="imagemEtiqueta">Imagem da etiqueta (opcional)</label>
+              <input id="imagemEtiqueta" name="imagemEtiqueta" type="file" accept="image/png,image/jpeg,image/webp">
+            </div>
+
+            <div class="exemplos-ocr">
+              <span class="ajuda">Exemplos de Etiqueta Fabril:</span>
+              <div class="exemplos-btns">
+                <button type="button" class="botao secundario btn-exemplo-ocr" data-fab="murata">Exemplo Murata</button>
+                <button type="button" class="botao secundario btn-exemplo-ocr" data-fab="samsung">Exemplo Samsung</button>
+                <button type="button" class="botao secundario btn-exemplo-ocr" data-fab="yageo">Exemplo Yageo</button>
+              </div>
+            </div>
+
+            <div class="campo">
+              <label for="textoEtiqueta">Texto bruto da etiqueta</label>
+              <textarea id="textoEtiqueta" name="textoEtiqueta" rows="6" class="input-mono"
+                        placeholder="Ex.:&#10;MURATA MANUFACTURING&#10;1P: GRM188R61A106KE69D&#10;1T: L2611M2&#10;Q: 4000"></textarea>
+            </div>
+
+            <button type="button" id="btnExecutarOcr" class="botao secundario">Executar Leitura OCR</button>
+          </div>
+
+          <div class="ocr-col-resultado">
+            <div class="ocr-status-topo">
+              <h3>Dados Extraídos para Emissão de UID</h3>
+              <span id="ocrConfiancaBadge" class="status badge-lacrado">Aguardando OCR</span>
+            </div>
+
+            <div class="form-grid">
+              <div class="campo">
+                <label for="ocrPartNumber">Part Number *</label>
+                <input id="ocrPartNumber" name="partNumber" type="text" class="input-mono" placeholder="Ex.: GRM188R61A106KE69D" required>
+              </div>
+
+              <div class="campo">
+                <label for="ocrFabricante">Fabricante *</label>
+                <input id="ocrFabricante" name="fabricante" type="text" placeholder="Ex.: Murata" required>
+              </div>
+
+              <div class="campo">
+                <label for="ocrLote">Lote Fabril *</label>
+                <input id="ocrLote" name="lote" type="text" class="input-mono" placeholder="Ex.: L2611M2" required>
+              </div>
+
+              <div class="campo">
+                <label for="ocrEndereco">Endereço Sugerido (WMS) *</label>
+                <input id="ocrEndereco" name="enderecoEstoque" type="text" class="input-mono" th:value="${enderecoSugerido}" required>
+              </div>
+
+              <div class="campo campo-largo">
+                <label for="ocrNome">Descrição / Nome Técnico</label>
+                <input id="ocrNome" name="nome" type="text" placeholder="Preenchido automaticamente pelo OCR">
+              </div>
+
+              <div class="campo">
+                <label for="ocrCategoria">Categoria</label>
+                <select id="ocrCategoria" name="categoria">
+                  <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat.descricao}"
+                          th:selected="${cat.name() == 'SMD'}"></option>
+                </select>
+              </div>
+
+              <div class="campo">
+                <label for="ocrOrigem">Fluxo On-Demand</label>
+                <select id="ocrOrigem" name="origemMigracao">
+                  <option value="MIGRACAO_ON_DEMAND">Migração On-Demand (Estoque Antigo)</option>
+                  <option value="RECEBIMENTO_NOVO">Recebimento Novo (Doca)</option>
+                </select>
+              </div>
+
+              <div class="campo campo-largo">
+                <label class="checkbox-inline" for="ocrCarretelAberto">
+                  <input id="ocrCarretelAberto" name="carretelAberto" type="checkbox" value="true">
+                  <span>Carretel já aberto / fracionado em linha SMT</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ocrErroBox" class="alerta erro" hidden></div>
+
+        <div class="acoes-form separador">
+          <button type="submit" class="botao primario">Gerar UID, Salvar e Emitir Etiqueta 2D</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="painel">
+    <div class="painel-topo">
+      <div>
+        <h2>Carretéis atualizados recentemente</h2>
+        <p>Referência rápida para testes de conferência por UID ou reimpressão da etiqueta DataMatrix 2D.</p>
+      </div>
+    </div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>UID</th>
+            <th>Part Number</th>
+            <th>Fabricante / Lote</th>
+            <th>Endereço Físico</th>
+            <th class="num">Saldo</th>
+            <th>Condição</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="c : ${carreteisRecentes}">
+            <td class="codigo" th:text="${c.uid}"></td>
+            <td>
+              <span class="codigo" th:text="${c.partNumber != null ? c.partNumber : c.codigo}"></span>
+              <small class="subtexto" th:text="${c.nome}"></small>
+            </td>
+            <td>
+              <strong th:text="${c.fabricante != null ? c.fabricante : '—'}"></strong>
+              <small class="subtexto mono-sub" th:text="${'Lote: ' + (c.lote != null ? c.lote : '—')}"></small>
+            </td>
+            <td><span class="endereco-tag" th:text="${c.enderecoEstoque != null ? c.enderecoEstoque : c.localizacao}"></span></td>
+            <td class="num"><strong th:text="${c.quantidade}"></strong></td>
+            <td>
+              <span class="status"
+                    th:classappend="${c.carretelAberto ? ' badge-fracionado' : ' badge-lacrado'}"
+                    th:text="${c.statusCarretel}"></span>
+            </td>
+            <td class="acoes">
+              <button type="button"
+                      class="botao secundario btn-etiqueta btn-usar-uid"
+                      th:attr="data-uid=${c.uid}">Usar UID</button>
+              <button type="button"
+                      class="botao secundario btn-etiqueta btn-abrir-etiqueta"
+                      th:attr="data-uid=${c.uid},
+                               data-pn=${c.partNumber != null ? c.partNumber : c.codigo},
+                               data-lote=${c.lote != null ? c.lote : '—'},
+                               data-qtd=${c.quantidade},
+                               data-fabricante=${c.fabricante != null ? c.fabricante : '—'},
+                               data-endereco=${c.enderecoEstoque != null ? c.enderecoEstoque : c.localizacao},
+                               data-condicao=${c.statusCarretel}">Etiqueta 2D</button>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(carreteisRecentes)}">
+            <td colspan="7" class="vazio">Nenhum carretel cadastrado ainda. Utilize a leitura OCR acima ou carregue o Cenário MSCN na Visão Geral.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div th:replace="~{fragments/etiqueta-modal :: modalEtiqueta2D}"></div>
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.1/dist/bwip-js-min.js"></script>
+<script th:src="@{/js/etiqueta-2d.js}"></script>
+<script>
+  (function () {
+    'use strict';
+
+    const EXEMPLOS_OCR = {
+      murata: [
+        'MURATA MANUFACTURING CO., LTD.',
+        '1P: GRM188R61A106KE69D',
+        '1T: L2611M2',
+        'Q: 4000',
+        'DESC: Capacitor MLCC 10uF 10V 0603 X5R'
+      ].join('\n'),
+      samsung: [
+        'SAMSUNG ELECTRO-MECHANICS',
+        'P/N: CL10B104KB8NNNC',
+        'LOT NO: L2610S8',
+        'QTY: 4000',
+        'DESC: Capacitor Ceramico 100nF 50V 0603 X7R'
+      ].join('\n'),
+      yageo: [
+        'YAGEO CORPORATION',
+        'MPN: RC0603FR-0710KL',
+        'BATCH: L2611Y4',
+        'QUANTITY: 5000',
+        'SPEC: Resistor Thick Film 10K Ohm 1% 0603'
+      ].join('\n')
+    };
+
+    const rxInput = document.getElementById('quantidadeRaioXGlobal');
+    const rxHiddenA = document.getElementById('rxHiddenA');
+    const rxHiddenB = document.getElementById('rxHiddenB');
+    const rxBadge = document.getElementById('rxStatusBadge');
+    const btnSimularRx = document.getElementById('btnSimularRx');
+
+    const btnOptA = document.getElementById('btnOptA');
+    const btnOptB = document.getElementById('btnOptB');
+    const painelA = document.getElementById('painelOpcaoA');
+    const painelB = document.getElementById('painelOpcaoB');
+
+    const uidInput = document.getElementById('uidInput');
+    const btnConsultarUid = document.getElementById('btnConsultarUid');
+    const uidPreviewBox = document.getElementById('uidPreviewBox');
+    const uidErroBox = document.getElementById('uidErroBox');
+
+    const formOpcaoA = document.getElementById('formOpcaoA');
+    const formOpcaoB = document.getElementById('formOpcaoB');
+
+    let ultimoCarretelConsultado = null;
+
+    function sincronizarRx() {
+      const val = rxInput.value.trim();
+      rxHiddenA.value = val;
+      rxHiddenB.value = val;
+
+      if (val !== '' && Number(val) >= 0) {
+        rxBadge.textContent = 'Leitura RX-500 aferida: ' + val + ' un.';
+        rxBadge.className = 'status status-ok';
+      } else {
+        rxBadge.textContent = 'Aguardando leitura';
+        rxBadge.className = 'status badge-lacrado';
+      }
+      atualizarPreviewSaldoRx();
+    }
+
+    function atualizarPreviewSaldoRx() {
+      if (!ultimoCarretelConsultado) return;
+      const rxVal = rxInput.value.trim();
+      const prevSaldoNovo = document.getElementById('prevSaldoNovo');
+      const prevEfeito = document.getElementById('prevEfeito');
+
+      if (rxVal === '' || Number(rxVal) < 0) {
+        prevSaldoNovo.textContent = 'Informe no Passo 1';
+        prevEfeito.textContent = 'Aguardando RX';
+        return;
+      }
+
+      const novo = Number(rxVal);
+      const anterior = Number(ultimoCarretelConsultado.quantidadeAtual || 0);
+      const delta = novo - anterior;
+      prevSaldoNovo.textContent = novo + ' un.';
+
+      if (delta < 0) {
+        prevEfeito.textContent = 'Redução (' + delta + ' un.) -> Marca FRACIONADO';
+      } else if (delta > 0) {
+        prevEfeito.textContent = 'Ajuste (+' + delta + ' un.)';
+      } else {
+        prevEfeito.textContent = 'Inventário exato (0 un.)';
+      }
+    }
+
+    function ativarOpcao(opcao) {
+      const ehA = opcao === 'A';
+      btnOptA.classList.toggle('ativo', ehA);
+      btnOptB.classList.toggle('ativo', !ehA);
+      btnOptA.setAttribute('aria-pressed', String(ehA));
+      btnOptB.setAttribute('aria-pressed', String(!ehA));
+      painelA.hidden = !ehA;
+      painelB.hidden = ehA;
+    }
+
+    function consultarUid(uidValor) {
+      const uidLimpo = (uidValor || uidInput.value || '').trim().toUpperCase();
+      uidInput.value = uidLimpo;
+      uidErroBox.hidden = true;
+
+      if (!uidLimpo) {
+        uidPreviewBox.hidden = true;
+        uidErroBox.textContent = 'Informe ou bipe um UID para consultar.';
+        uidErroBox.hidden = false;
+        return;
+      }
+
+      fetch('/estacao-operacao/buscar-uid?uid=' + encodeURIComponent(uidLimpo))
+        .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.data.encontrado) {
+            ultimoCarretelConsultado = null;
+            uidPreviewBox.hidden = true;
+            uidErroBox.textContent = res.data.erro || 'UID não localizado.';
+            uidErroBox.hidden = false;
+            return;
+          }
+
+          const c = res.data;
+          ultimoCarretelConsultado = c;
+          document.getElementById('prevNome').textContent = c.nome || '—';
+          document.getElementById('prevPn').textContent = c.partNumber || '—';
+          document.getElementById('prevFabLote').textContent = (c.fabricante || '—') + ' • Lote ' + (c.lote || '—');
+          document.getElementById('prevEndereco').textContent = c.enderecoEstoque || '—';
+          document.getElementById('prevSaldoAtual').textContent = c.quantidadeAtual + ' un.';
+
+          const statusEl = document.getElementById('prevStatusBadge');
+          statusEl.textContent = c.statusCarretel;
+          statusEl.className = 'status ' + (c.carretelAberto ? 'badge-fracionado' : 'badge-lacrado');
+
+          atualizarPreviewSaldoRx();
+          uidPreviewBox.hidden = false;
+        })
+        .catch(function () {
+          uidErroBox.textContent = 'Falha ao consultar UID na estação.';
+          uidErroBox.hidden = false;
+        });
+    }
+
+    function executarOcrParse() {
+      const ocrErroBox = document.getElementById('ocrErroBox');
+      const ocrBadge = document.getElementById('ocrConfiancaBadge');
+      const textoEl = document.getElementById('textoEtiqueta');
+      const imgEl = document.getElementById('imagemEtiqueta');
+
+      ocrErroBox.hidden = true;
+
+      const formData = new FormData();
+      formData.append('textoEtiqueta', textoEl.value || '');
+      if (imgEl.files && imgEl.files[0]) {
+        formData.append('imagemEtiqueta', imgEl.files[0]);
+      }
+
+      const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+      const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+      fetch('/estacao-operacao/ocr-parse', {
+        method: 'POST',
+        headers: { [csrfHeader]: csrfToken },
+        body: formData
+      })
+        .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            ocrErroBox.textContent = res.data.erro || 'Não foi possível interpretar a etiqueta.';
+            ocrErroBox.hidden = false;
+            return;
+          }
+
+          const d = res.data;
+          if (d.partNumber) document.getElementById('ocrPartNumber').value = d.partNumber;
+          if (d.fabricante) document.getElementById('ocrFabricante').value = d.fabricante;
+          if (d.lote) document.getElementById('ocrLote').value = d.lote;
+          if (d.nomeSugerido) document.getElementById('ocrNome').value = d.nomeSugerido;
+          if (d.enderecoSugerido) document.getElementById('ocrEndereco').value = d.enderecoSugerido;
+          if (!textoEl.value.trim() && d.textoProcessado) textoEl.value = d.textoProcessado;
+
+          if (!rxInput.value.trim() && d.quantidadeEtiqueta) {
+            rxInput.value = d.quantidadeEtiqueta;
+            sincronizarRx();
+          }
+
+          ocrBadge.textContent = 'OCR validado (' + d.confiancaPercentual + '% confiança)';
+          ocrBadge.className = 'status status-ok';
+        })
+        .catch(function () {
+          ocrErroBox.textContent = 'Erro de comunicação ao processar OCR.';
+          ocrErroBox.hidden = false;
+        });
+    }
+
+    function validarRxAntesSubmit(event) {
+      sincronizarRx();
+      const val = rxInput.value.trim();
+      if (val === '' || Number(val) < 0) {
+        event.preventDefault();
+        rxInput.focus();
+        rxBadge.textContent = 'Obrigatório informar a leitura Raio-X';
+        rxBadge.className = 'status status-baixo';
+      }
+    }
+
+    rxInput.addEventListener('input', sincronizarRx);
+    btnSimularRx.addEventListener('click', function () {
+      const amostras = [1420, 1750, 2240, 3850, 4000];
+      const escolhido = amostras[Math.floor(Math.random() * amostras.length)];
+      rxInput.value = String(escolhido);
+      sincronizarRx();
+    });
+
+    btnOptA.addEventListener('click', function () { ativarOpcao('A'); });
+    btnOptB.addEventListener('click', function () { ativarOpcao('B'); });
+
+    btnConsultarUid.addEventListener('click', function () { consultarUid(); });
+    uidInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        consultarUid();
+      }
+    });
+
+    document.querySelectorAll('.chip-uid, .btn-usar-uid').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ativarOpcao('A');
+        consultarUid(btn.dataset.uid);
+        uidInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+
+    document.querySelectorAll('.btn-exemplo-ocr').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const fab = btn.dataset.fab;
+        document.getElementById('textoEtiqueta').value = EXEMPLOS_OCR[fab] || '';
+        executarOcrParse();
+      });
+    });
+
+    document.getElementById('btnExecutarOcr').addEventListener('click', executarOcrParse);
+    document.getElementById('imagemEtiqueta').addEventListener('change', function () {
+      if (this.files && this.files.length > 0) {
+        executarOcrParse();
+      }
+    });
+
+    formOpcaoA.addEventListener('submit', validarRxAntesSubmit);
+    formOpcaoB.addEventListener('submit', validarRxAntesSubmit);
+
+    sincronizarRx();
+  })();
+</script>
+</body>
+</html>

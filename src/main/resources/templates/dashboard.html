@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visão Geral | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho(${paginaAtiva})}"></header>
+
+<main class="container">
+  <section class="cabecalho">
+    <div>
+      <span class="sobretitulo">Operação Turn-key</span>
+      <h1>Visão geral do almoxarifado</h1>
+      <p>Acompanhamento em tempo real dos componentes eletrônicos e alertas de reposição.</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <form sec:authorize="hasAnyRole('ADMIN','OPERADOR')"
+            th:action="@{/cenario-mscn/carregar}" method="post" class="form-inline-acao">
+        <input type="hidden" name="origem" value="/">
+        <button type="submit" class="botao btn-cenario">Cenário MSCN</button>
+      </form>
+      <form sec:authorize="hasAnyRole('ADMIN','OPERADOR')"
+            th:if="${totalComponentes > 0}"
+            th:action="@{/cenario-mscn/limpar}" method="post" class="form-inline-acao"
+            onsubmit="return confirm('Limpar todos os carretéis e movimentações da base operacional?')">
+        <input type="hidden" name="origem" value="/">
+        <button type="submit" class="botao secundario">Limpar Base</button>
+      </form>
+      <a sec:authorize="hasAnyRole('ADMIN','OPERADOR')" class="botao secundario" th:href="@{/kitting}">Kitting OP (FIFO)</a>
+      <a sec:authorize="hasAnyRole('ADMIN','OPERADOR')" class="botao secundario" th:href="@{/estacao-operacao}">Estação Raio-X / IA</a>
+      <a sec:authorize="hasRole('ADMIN')" class="botao primario" th:href="@{/componentes/novo}">+ Novo componente</a>
+    </div>
+  </section>
+
+  <div th:if="${sucesso}" class="alerta sucesso" th:text="${sucesso}"></div>
+  <div th:if="${erro}" class="alerta erro" th:text="${erro}"></div>
+
+  <section class="resumo">
+    <a class="resumo-card destaque" th:href="@{/componentes}">
+      <span>Total de Carretéis Rastreados (UID)</span>
+      <strong th:text="${totalCarreteisUid}">0</strong>
+      <small th:text="${resumo.totalUnidades + ' unidades em estoque • Ver catálogo →'}"></small>
+    </a>
+    <div class="resumo-card">
+      <span>Taxa de Migração On-Demand (%)</span>
+      <strong th:text="${#numbers.formatDecimal(taxaMigracaoPercentual, 1, 1, 'COMMA') + '%'}">0,0%</strong>
+      <small th:text="${totalMigradosOnDemand + ' carretéis migrados no giro de linha'}"></small>
+    </div>
+    <a class="resumo-card alerta-card" th:href="@{/kitting}">
+      <span>Carretéis Fracionados Ativos</span>
+      <strong th:text="${carreteisFracionadosAtivos}">0</strong>
+      <small>Prioridade de consumo no Kitting FIFO →</small>
+    </a>
+    <a class="resumo-card critico" th:href="@{/movimentacoes(filtro='alertas')}">
+      <span>Alertas de Divergência (&gt;0,5%)</span>
+      <strong th:text="${alertasDivergencia}">0</strong>
+      <small>Auditoria de feeders / refugo →</small>
+    </a>
+  </section>
+
+  <section class="painel painel-auditoria-dash">
+    <div class="painel-topo">
+      <div>
+        <h2>Últimas Auditorias e Alertas de Linha SMT</h2>
+        <p>Reconciliação automática entre consumo teórico (BOM), kitting OP e contagem real no Raio-X.</p>
+      </div>
+      <a class="link-painel" th:href="@{/movimentacoes(filtro='alertas')}">Ver alertas e auditoria →</a>
+    </div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Data/Hora</th>
+            <th>OP</th>
+            <th>UID / Part Number</th>
+            <th>Tipo</th>
+            <th class="num">BOM vs. Real</th>
+            <th class="num">Divergência</th>
+            <th>Status Auditoria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="aud : ${ultimasAuditorias}" th:classappend="${aud.alertaRefugo ? ' linha-alerta-refugo' : ''}">
+            <td th:text="${#temporals.format(aud.dataHora, 'dd/MM HH:mm')}"></td>
+            <td class="codigo" th:text="${aud.ordemProducao}"></td>
+            <td>
+              <span class="codigo" th:text="${aud.componente.uid != null ? aud.componente.uid : aud.componente.codigo}"></span>
+              <small class="subtexto" th:text="${aud.componente.partNumber != null ? aud.componente.partNumber : aud.componente.nome}"></small>
+            </td>
+            <td>
+              <span class="status"
+                    th:classappend="${aud.tipo.name() == 'ENTRADA' ? ' status-ok' : (aud.tipo.name() == 'SAIDA' ? ' status-baixo' : ' status-rx')}"
+                    th:text="${aud.tipo.descricao}"></span>
+            </td>
+            <td class="num" th:text="${aud.auditoriaBom ? (aud.consumoTeoricoBom + ' / ' + aud.consumoRealRaioX + ' un.') : (aud.quantidade + ' un.')}"></td>
+            <td class="num">
+              <strong th:text="${aud.percentualDivergencia != null ? (#numbers.formatDecimal(aud.percentualDivergencia, 1, 2, 'COMMA') + '%') : '—'}"></strong>
+            </td>
+            <td>
+              <span th:if="${aud.alertaRefugo}" class="badge-alerta-refugo">ALERTA FEEDER / REFUGO (&gt;0,5%)</span>
+              <span th:if="${aud.auditoriaBom and !aud.alertaRefugo}" class="status status-ok">CONFORME (&lt;=0,5%)</span>
+              <span th:if="${!aud.auditoriaBom}" class="status badge-lacrado">KITTING OP</span>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(ultimasAuditorias)}">
+            <td colspan="7" class="vazio">Nenhuma auditoria ou baixa vinculada a Ordem de Produção registrada.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="grid-dashboard">
+    <div class="painel">
+      <div class="painel-topo">
+        <div>
+          <h2>Alertas de reposição</h2>
+          <p>Componentes abaixo do estoque mínimo.</p>
+        </div>
+        <a class="link-painel" th:href="@{/reposicao}">Ver lista completa →</a>
+      </div>
+
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Componente</th>
+              <th class="num">Atual</th>
+              <th class="num">Mínimo</th>
+              <th class="num">Sugerido</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="item : ${criticos}">
+              <td class="codigo" th:text="${item.codigo}"></td>
+              <td>
+                <strong th:text="${item.nome}"></strong>
+                <small class="subtexto" th:text="${item.localizacao}"></small>
+              </td>
+              <td class="num" th:text="${item.quantidade}"></td>
+              <td class="num" th:text="${item.estoqueMinimo}"></td>
+              <td class="num"><strong th:text="${item.quantidadeSugeridaCompra}"></strong></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(criticos)}">
+              <td colspan="5" class="vazio">Nenhum item abaixo do estoque mínimo no momento.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="painel">
+      <div class="painel-topo">
+        <div>
+          <h2>Últimas movimentações</h2>
+          <p>Entradas de lote e baixas para produção.</p>
+        </div>
+        <a class="link-painel" th:href="@{/movimentacoes}">Movimentar estoque →</a>
+      </div>
+
+      <div class="tabela-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Data/Hora</th>
+              <th>Tipo</th>
+              <th>Componente</th>
+              <th class="num">Qtd.</th>
+              <th class="num">Saldo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="mov : ${ultimasMovimentacoes}">
+              <td th:text="${#temporals.format(mov.dataHora, 'dd/MM HH:mm')}"></td>
+              <td>
+                <span class="status"
+                      th:classappend="${mov.tipo.name() == 'ENTRADA' ? ' status-ok' : (mov.tipo.name() == 'SAIDA' ? ' status-baixo' : ' status-rx')}"
+                      th:text="${mov.tipo.descricao}"></span>
+              </td>
+              <td>
+                <span class="codigo" th:text="${mov.componente.uid != null ? mov.componente.uid : mov.componente.codigo}"></span>
+                <small class="subtexto" th:text="${mov.componente.nome}"></small>
+              </td>
+              <td class="num" th:text="${mov.quantidade}"></td>
+              <td class="num" th:text="${mov.saldoResultante}"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(ultimasMovimentacoes)}">
+              <td colspan="5" class="vazio">Nenhuma movimentação registrada ainda.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+</body>
+</html>

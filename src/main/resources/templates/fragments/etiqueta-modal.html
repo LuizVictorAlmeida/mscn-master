@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<div th:fragment="modalEtiqueta2D">
+  <div id="modalEtiqueta2D" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalEtiquetaTitulo" hidden>
+    <div class="modal-etiqueta">
+      <div class="modal-etiqueta-topo">
+        <div>
+          <span class="sobretitulo">Identificação 2D</span>
+          <h2 id="modalEtiquetaTitulo">Etiqueta Térmica Industrial — DataMatrix 2D</h2>
+        </div>
+        <button type="button" id="btnFecharEtiquetaTopo" class="btn-fechar-modal" aria-label="Fechar">×</button>
+      </div>
+
+      <div id="areaImpressaoEtiqueta" class="etiqueta-termica-wrap">
+        <div class="etiqueta-termica">
+          <div class="etiqueta-termica-cabecalho">
+            <span>MSCN BRAZIL TECHNOLOGY</span>
+            <span>SMT REEL UID</span>
+          </div>
+
+          <div class="etiqueta-termica-corpo">
+            <div class="etiqueta-dm-box">
+              <canvas id="dmCanvas" width="132" height="132" aria-label="Código DataMatrix 2D"></canvas>
+              <small id="dmFallbackMsg" class="dm-fallback" hidden>DataMatrix indisponível offline</small>
+            </div>
+
+            <div class="etiqueta-dados-grid">
+              <div class="etiqueta-dado destaque-uid">
+                <span class="etiqueta-rotulo">UID</span>
+                <strong id="etqUid" class="codigo">MSCN-000000</strong>
+              </div>
+              <div class="etiqueta-dado">
+                <span class="etiqueta-rotulo">PART NUMBER (P/N)</span>
+                <strong id="etqPn" class="codigo">—</strong>
+              </div>
+              <div class="etiqueta-dado-linha">
+                <div class="etiqueta-dado">
+                  <span class="etiqueta-rotulo">LOTE</span>
+                  <strong id="etqLote" class="codigo">—</strong>
+                </div>
+                <div class="etiqueta-dado">
+                  <span class="etiqueta-rotulo">QTD</span>
+                  <strong id="etqQtd" class="codigo">0 un.</strong>
+                </div>
+              </div>
+              <div class="etiqueta-dado">
+                <span class="etiqueta-rotulo">FABRICANTE</span>
+                <span id="etqFabricante" class="etq-valor-sec">—</span>
+              </div>
+              <div class="etiqueta-dado-linha">
+                <div class="etiqueta-dado">
+                  <span class="etiqueta-rotulo">ENDEREÇO</span>
+                  <span id="etqEndereco" class="codigo">—</span>
+                </div>
+                <div class="etiqueta-dado">
+                  <span class="etiqueta-rotulo">CONDIÇÃO</span>
+                  <span id="etqCondicao" class="etq-condicao-tag">LACRADO</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-etiqueta-rodape">
+        <span class="ajuda">Padrão ECC200 • Impressão térmica isolada (100x50mm / A4)</span>
+        <div class="modal-etiqueta-acoes">
+          <button type="button" id="btnFecharEtiquetaRodape" class="botao secundario">Fechar</button>
+          <button type="button" id="btnImprimirEtiqueta" class="botao primario">Imprimir Etiqueta</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

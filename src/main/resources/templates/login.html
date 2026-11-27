@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acesso ao Sistema | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body class="login-body">
+
+<main class="login-card">
+  <div class="login-topo">
+    <img class="login-logo" th:src="@{/img/logo-mscn.png}" alt="MSCN Brazil Technology">
+    <span class="sobretitulo">Almoxarifado Técnico</span>
+    <h1>Acesso ao sistema</h1>
+    <p>Entre com suas credenciais para gerenciar componentes e estoque.</p>
+  </div>
+
+  <div th:if="${param.error}" class="alerta erro">
+    Usuário ou senha inválidos. Verifique seus dados e tente novamente.
+  </div>
+  <div th:if="${param.logout}" class="alerta sucesso">
+    Sessão encerrada com segurança.
+  </div>
+
+  <form th:action="@{/login}" method="post" class="login-form">
+    <div class="campo">
+      <label for="username">Usuário</label>
+      <input id="username" type="text" name="username" placeholder="Ex.: admin, operador ou compras" required autofocus>
+    </div>
+
+    <div class="campo">
+      <label for="password">Senha</label>
+      <input id="password" type="password" name="password" placeholder="Digite sua senha" required>
+    </div>
+
+    <button class="botao primario login-btn" type="submit">Entrar no sistema</button>
+  </form>
+
+  <div class="login-perfis">
+    <strong>Perfis disponíveis para demonstração:</strong>
+    <ul>
+      <li><span><code>admin</code> / <code>admin123</code></span> <small>Gestor (acesso total)</small></li>
+      <li><span><code>operador</code> / <code>operador123</code></span> <small>Produção (movimentação)</small></li>
+      <li><span><code>compras</code> / <code>compras123</code></span> <small>Turn-key (reposição)</small></li>
+    </ul>
+  </div>
+</main>
+
+</body>
+</html>

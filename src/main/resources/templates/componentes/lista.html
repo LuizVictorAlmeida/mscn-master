@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Componentes Eletrônicos | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho(${paginaAtiva})}"></header>
+
+<main class="container">
+  <section class="cabecalho">
+    <div>
+      <span class="sobretitulo">Inventário</span>
+      <h1>Componentes eletrônicos</h1>
+      <p>Cadastre, localize e acompanhe os níveis de estoque da linha produtiva.</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <form sec:authorize="hasAnyRole('ADMIN','OPERADOR')"
+            th:action="@{/cenario-mscn/carregar}" method="post" class="form-inline-acao">
+        <input type="hidden" name="origem" value="/componentes">
+        <button type="submit" class="botao btn-cenario">Cenário MSCN</button>
+      </form>
+      <a sec:authorize="hasAnyRole('ADMIN','COMPRAS')"
+         class="botao secundario"
+         th:href="@{/componentes/exportar(busca=${busca}, status=${status}, categoria=${categoriaSelecionada})}">Exportar CSV</a>
+      <a sec:authorize="hasRole('ADMIN')" class="botao primario" th:href="@{/componentes/novo}">+ Novo componente</a>
+    </div>
+  </section>
+
+  <div th:if="${sucesso}" class="alerta sucesso" th:text="${sucesso}"></div>
+  <div th:if="${erro}" class="alerta erro" th:text="${erro}"></div>
+
+  <section class="resumo">
+    <div class="resumo-card destaque">
+      <span>Total de componentes (SKUs)</span>
+      <strong th:text="${resumo.totalSkus}">0</strong>
+    </div>
+    <div class="resumo-card">
+      <span>Unidades em estoque</span>
+      <strong th:text="${resumo.totalUnidades}">0</strong>
+    </div>
+    <div class="resumo-card critico">
+      <span>Abaixo do mínimo</span>
+      <strong th:text="${resumo.abaixoMinimo}">0</strong>
+    </div>
+    <div class="resumo-card alerta-card">
+      <span>Acima do máximo</span>
+      <strong th:text="${resumo.acimaMaximo}">0</strong>
+    </div>
+  </section>
+
+  <section class="painel">
+    <div class="painel-topo">
+      <div>
+        <h2>Lista de componentes</h2>
+        <p>Filtre por status, tecnologia ou pesquise por código, nome, fabricante e localização.</p>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <div class="filtros-status">
+        <a class="pill-filtro" th:classappend="${status == 'todos' ? 'ativo' : ''}"
+           th:href="@{/componentes(busca=${busca}, status='todos', categoria=${categoriaSelecionada})}">Todos</a>
+        <a class="pill-filtro" th:classappend="${status == 'baixo' ? 'ativo' : ''}"
+           th:href="@{/componentes(busca=${busca}, status='baixo', categoria=${categoriaSelecionada})}">Abaixo do mínimo</a>
+        <a class="pill-filtro" th:classappend="${status == 'adequado' ? 'ativo' : ''}"
+           th:href="@{/componentes(busca=${busca}, status='adequado', categoria=${categoriaSelecionada})}">Adequados</a>
+        <a class="pill-filtro" th:classappend="${status == 'alto' ? 'ativo' : ''}"
+           th:href="@{/componentes(busca=${busca}, status='alto', categoria=${categoriaSelecionada})}">Acima do máximo</a>
+      </div>
+
+      <form class="busca" th:action="@{/componentes}" method="get">
+        <input type="hidden" name="status" th:value="${status}">
+        <select name="categoria" aria-label="Filtrar por categoria">
+          <option value="">Todas categorias</option>
+          <option th:each="cat : ${categorias}"
+                  th:value="${cat}"
+                  th:text="${cat.descricao}"
+                  th:selected="${categoriaSelecionada == cat}"></option>
+        </select>
+        <input type="search" name="busca" placeholder="UID, Part Number, lote, código..." th:value="${busca}">
+        <button class="botao secundario" type="submit">Filtrar</button>
+        <a class="botao secundario" th:if="${!busca.isEmpty() or categoriaSelecionada != null or status != 'todos'}"
+           th:href="@{/componentes}">Limpar</a>
+      </form>
+    </div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>UID</th>
+            <th>Part Number</th>
+            <th>Fabricante / Lote</th>
+            <th>Endereço Físico</th>
+            <th class="num">Saldo Atual</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="item : ${componentes}">
+            <td>
+              <span class="codigo" th:text="${item.uid != null ? item.uid : '—'}"></span>
+              <small class="subtexto" th:text="${item.codigo + ' • ' + item.categoria.name()}"></small>
+            </td>
+            <td>
+              <span class="codigo" th:text="${item.partNumber != null and !item.partNumber.isEmpty() ? item.partNumber : item.codigo}"></span>
+              <small class="subtexto" th:text="${item.nome}"></small>
+            </td>
+            <td>
+              <strong th:text="${item.fabricante != null and !item.fabricante.isEmpty() ? item.fabricante : '—'}"></strong>
+              <small class="subtexto mono-sub" th:text="${'Lote: ' + (item.lote != null and !item.lote.isEmpty() ? item.lote : '—')}"></small>
+            </td>
+            <td>
+              <span class="endereco-tag" th:text="${item.enderecoEstoque != null and !item.enderecoEstoque.isEmpty() ? item.enderecoEstoque : item.localizacao}"></span>
+            </td>
+            <td class="num">
+              <strong th:text="${item.quantidade}"></strong>
+              <small class="subtexto" th:text="${'Min ' + item.estoqueMinimo + ' / Max ' + item.estoqueMaximo}"></small>
+              <div class="barra-estoque"
+                   th:classappend="${item.statusEstoque == 'Abaixo do mínimo' ? ' baixo' : (item.statusEstoque == 'Acima do máximo' ? ' alto' : '')}">
+                <span th:style="'width:' + ${item.percentualEstoque} + '%'"></span>
+              </div>
+            </td>
+            <td>
+              <div class="status-empilhado">
+                <span class="status"
+                      th:classappend="${item.carretelAberto ? ' badge-fracionado' : ' badge-lacrado'}"
+                      th:text="${item.statusCarretel}"></span>
+                <span class="status"
+                      th:classappend="${item.statusEstoque == 'Adequado' ? ' status-ok' : (item.statusEstoque == 'Abaixo do mínimo' ? ' status-baixo' : ' status-alto')}"
+                      th:text="${item.statusEstoque}"></span>
+              </div>
+            </td>
+            <td class="acoes">
+              <button type="button"
+                      class="botao secundario btn-etiqueta btn-abrir-etiqueta"
+                      th:attr="data-uid=${item.uid},
+                               data-pn=${item.partNumber != null and !item.partNumber.isEmpty() ? item.partNumber : item.codigo},
+                               data-lote=${item.lote != null ? item.lote : '—'},
+                               data-qtd=${item.quantidade},
+                               data-fabricante=${item.fabricante != null ? item.fabricante : '—'},
+                               data-endereco=${item.enderecoEstoque != null and !item.enderecoEstoque.isEmpty() ? item.enderecoEstoque : item.localizacao},
+                               data-condicao=${item.statusCarretel}">Etiqueta 2D</button>
+              <a sec:authorize="hasAnyRole('ADMIN','OPERADOR')" class="acao-sec" th:href="@{/movimentacoes(componenteId=${item.id})}">Movimentar</a>
+              <a sec:authorize="hasRole('ADMIN')" th:href="@{/componentes/editar/{id}(id=${item.id})}">Editar</a>
+              <form sec:authorize="hasRole('ADMIN')" th:action="@{/componentes/excluir/{id}(id=${item.id})}" method="post"
+                    onsubmit="return confirm('Deseja realmente excluir este componente e seu histórico?')">
+                <button type="submit" class="link-excluir">Excluir</button>
+              </form>
+            </td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(componentes)}">
+            <td colspan="7" class="vazio">
+              <span th:if="${!busca.isEmpty() or categoriaSelecionada != null or status != 'todos'}">Nenhum componente encontrado para os filtros aplicados.</span>
+              <span th:if="${busca.isEmpty() and categoriaSelecionada == null and status == 'todos'}">Base vazia. Cadastre manualmente, utilize a Estação Raio-X / IA ou clique em <strong>Cenário MSCN</strong> para carregar os dados de demonstração.</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div th:replace="~{fragments/etiqueta-modal :: modalEtiqueta2D}"></div>
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.1/dist/bwip-js-min.js"></script>
+<script th:src="@{/js/etiqueta-2d.js}"></script>
+</body>
+</html>

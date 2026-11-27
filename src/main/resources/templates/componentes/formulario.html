@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title th:text="${titulo} + ' | MSCN'">Componente | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho(${paginaAtiva})}"></header>
+
+<main class="container container-form">
+  <a class="voltar" th:href="@{/componentes}">← Voltar para componentes</a>
+
+  <section class="painel formulario-painel">
+    <div class="painel-topo">
+      <div>
+        <span class="sobretitulo">Cadastro</span>
+        <h1 th:text="${titulo}">Novo componente</h1>
+        <p>Preencha os dados básicos para identificar e localizar o item no almoxarifado.</p>
+      </div>
+    </div>
+
+    <form th:action="@{/componentes/salvar}" th:object="${componente}" method="post" class="form-grid">
+      <input type="hidden" th:field="*{id}">
+
+      <div class="campo">
+        <label for="codigo">Código interno *</label>
+        <input id="codigo" type="text" th:field="*{codigo}" placeholder="Ex.: COMP-0001">
+        <small class="erro-campo" th:errors="*{codigo}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="nome">Nome do componente *</label>
+        <input id="nome" type="text" th:field="*{nome}" placeholder="Ex.: Resistor 10K SMD 0805">
+        <small class="erro-campo" th:errors="*{nome}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="categoria">Categoria / Tecnologia *</label>
+        <select id="categoria" th:field="*{categoria}">
+          <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat.descricao}"></option>
+        </select>
+        <small class="erro-campo" th:errors="*{categoria}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="fabricante">Fabricante</label>
+        <input id="fabricante" type="text" th:field="*{fabricante}" placeholder="Ex.: Yageo">
+        <small class="erro-campo" th:errors="*{fabricante}"></small>
+      </div>
+
+      <div class="campo campo-largo">
+        <label for="descricao">Descrição</label>
+        <input id="descricao" type="text" th:field="*{descricao}" placeholder="Especificações técnicas ou observações">
+        <small class="erro-campo" th:errors="*{descricao}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="localizacao">Localização física (legado / referência) *</label>
+        <input id="localizacao" type="text" th:field="*{localizacao}" placeholder="Ex.: RUA-A-PRAT-02-NV-01">
+        <small class="ajuda">Informe corredor, prateleira e nível ou setor físico.</small>
+        <small class="erro-campo" th:errors="*{localizacao}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="enderecoEstoque">Endereço Físico Padronizado (WMS)</label>
+        <input id="enderecoEstoque" type="text" class="input-mono" th:field="*{enderecoEstoque}" placeholder="Ex.: RUA-A-PRAT-02-NV-01">
+        <small class="ajuda">Padrão industrial: RUA-X-PRAT-YY-NV-ZZ.</small>
+        <small class="erro-campo" th:errors="*{enderecoEstoque}"></small>
+      </div>
+
+      <div class="separador campo-largo">
+        <h3>Rastreabilidade Individual (Carretel SMT)</h3>
+        <p>Identificação única por carretel, lote fabril e condição de abertura para FIFO.</p>
+      </div>
+
+      <div class="campo">
+        <label for="uid">UID do Carretel (DataMatrix 2D)</label>
+        <input id="uid" type="text" class="input-mono input-readonly" th:field="*{uid}" readonly
+               placeholder="Gerado automaticamente (MSCN-XXXXXX)">
+        <small class="ajuda" th:text="${componente.id == null ? 'Será gerado no padrão MSCN-XXXXXX ao salvar.' : 'Identificador único imutável do carretel.'}"></small>
+        <small class="erro-campo" th:errors="*{uid}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="partNumber">Part Number (MPN)</label>
+        <input id="partNumber" type="text" class="input-mono" th:field="*{partNumber}" placeholder="Ex.: GRM188R61A106KE69D">
+        <small class="erro-campo" th:errors="*{partNumber}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="lote">Lote Fabril</label>
+        <input id="lote" type="text" class="input-mono" th:field="*{lote}" placeholder="Ex.: L2609A1">
+        <small class="erro-campo" th:errors="*{lote}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="carretelAberto">Condição do Carretel</label>
+        <select id="carretelAberto" th:field="*{carretelAberto}">
+          <option th:value="false">LACRADO (Carretel fechado)</option>
+          <option th:value="true">FRACIONADO (Aberto em linha SMT)</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="origemMigracao">Origem de Cadastro / Migração</label>
+        <select id="origemMigracao" th:field="*{origemMigracao}">
+          <option value="RECEBIMENTO_NOVO">Recebimento Novo (Doca)</option>
+          <option value="MIGRACAO_ON_DEMAND">Migração On-Demand (Estoque Antigo)</option>
+        </select>
+      </div>
+
+      <div class="separador campo-largo">
+        <h3>Controle de estoque</h3>
+        <p>Defina a quantidade disponível e os limites mínimo e máximo para acompanhamento.</p>
+      </div>
+
+      <div class="campo">
+        <label for="quantidade">Quantidade atual *</label>
+        <input id="quantidade" type="number" min="0" th:field="*{quantidade}">
+        <small class="erro-campo" th:errors="*{quantidade}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="estoqueMinimo">Estoque mínimo *</label>
+        <input id="estoqueMinimo" type="number" min="0" th:field="*{estoqueMinimo}">
+        <small class="erro-campo" th:errors="*{estoqueMinimo}"></small>
+      </div>
+
+      <div class="campo">
+        <label for="estoqueMaximo">Estoque máximo *</label>
+        <input id="estoqueMaximo" type="number" min="0" th:field="*{estoqueMaximo}">
+        <small class="erro-campo" th:errors="*{estoqueMaximo}"></small>
+      </div>
+
+      <div class="acoes-form campo-largo">
+        <a class="botao secundario" th:href="@{/componentes}">Cancelar</a>
+        <button class="botao primario" type="submit">Salvar componente</button>
+      </div>
+    </form>
+  </section>
+
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+<script>
+  (function () {
+    const end = document.getElementById('enderecoEstoque');
+    const loc = document.getElementById('localizacao');
+    if (end && loc) {
+      end.addEventListener('input', function () {
+        if (!loc.value.trim()) {
+          loc.value = end.value.trim().toUpperCase();
+        }
+      });
+    }
+  })();
+</script>
+</body>
+</html>

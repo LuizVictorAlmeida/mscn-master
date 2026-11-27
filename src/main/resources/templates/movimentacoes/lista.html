@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movimentações de Estoque | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho(${paginaAtiva})}"></header>
+
+<main class="container">
+  <section class="cabecalho">
+    <div>
+      <span class="sobretitulo">Operação</span>
+      <h1>Movimentações de estoque</h1>
+      <p>Registre entradas de lotes e baixas para ordens de produção SMD/PTH com rastreabilidade.</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <a class="botao secundario" th:href="@{/kitting}">Kitting OP (FIFO)</a>
+      <a class="botao secundario" th:href="@{/componentes}">Ver catálogo</a>
+    </div>
+  </section>
+
+  <div th:if="${sucesso}" class="alerta sucesso" th:text="${sucesso}"></div>
+  <div th:if="${alertaCritico}" class="alerta erro alerta-critico-banner" th:text="${alertaCritico}"></div>
+  <div th:if="${erro}" class="alerta erro" th:text="${erro}"></div>
+
+  <section class="painel">
+    <div class="tabs-operacao" role="tablist" aria-label="Modo de movimentação">
+      <button type="button" id="tabBtnPadrao" class="tab-btn"
+              th:classappend="${abaAtiva != 'auditoria' ? ' ativo' : ''}">Movimentação Padrão (Entrada / Baixa)</button>
+      <button type="button" id="tabBtnAuditoria" class="tab-btn"
+              th:classappend="${abaAtiva == 'auditoria' ? ' ativo' : ''}">Devolução de Linha / Auditoria BOM (&gt;0,5%)</button>
+    </div>
+
+    <div id="painelTabPadrao" th:hidden="${abaAtiva == 'auditoria'}">
+      <div class="painel-topo">
+        <div>
+          <h2>Registrar movimentação</h2>
+          <p>O saldo do componente é atualizado automaticamente após a confirmação.</p>
+        </div>
+      </div>
+
+      <form th:action="@{/movimentacoes/registrar}" method="post" class="form-movimentacao">
+        <div class="campo">
+          <label for="componenteId">Componente *</label>
+          <select id="componenteId" name="componenteId" required>
+            <option value="">Selecione um item...</option>
+            <option th:each="c : ${componentes}"
+                    th:value="${c.id}"
+                    th:selected="${componenteSelecionadoId != null and componenteSelecionadoId == c.id}"
+                    th:text="${(c.uid != null ? c.uid : c.codigo) + ' — ' + c.nome + ' (Saldo: ' + c.quantidade + ')'}"></option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="tipo">Tipo *</label>
+          <select id="tipo" name="tipo" required>
+            <option th:each="t : ${tipos}" th:value="${t}" th:text="${t.descricao}"></option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="quantidade">Quantidade *</label>
+          <input id="quantidade" type="number" name="quantidade" min="1" placeholder="Ex.: 50" required>
+        </div>
+
+        <div class="campo">
+          <label for="observacao">Motivo / Ordem de Produção</label>
+          <input id="observacao" type="text" name="observacao" maxlength="200" placeholder="Ex.: OP-1042 Linha SMD / NF 8821">
+        </div>
+
+        <button class="botao primario" type="submit">Confirmar</button>
+      </form>
+    </div>
+
+    <div id="painelTabAuditoria" th:hidden="${abaAtiva != 'auditoria'}">
+      <div class="painel-topo">
+        <div>
+          <h2>Devolução de Linha / Auditoria BOM (Raio-X vs. Teórico)</h2>
+          <p>Confronta o consumo teórico da lista BOM com a sobra real medida no Raio-X. Divergências acima de 0,5% disparam alerta de feeder/refugo.</p>
+        </div>
+      </div>
+
+      <form th:action="@{/movimentacoes/devolucao-auditoria}" method="post" class="auditoria-form-grid">
+        <div class="campo">
+          <label for="audUid">Carretel (UID) *</label>
+          <select id="audUid" name="uid" class="input-mono" required>
+            <option value="">Selecione o UID devolvido...</option>
+            <option th:each="c : ${carreteisUid}"
+                    th:if="${c.uid != null}"
+                    th:value="${c.uid}"
+                    th:attr="data-saldo=${c.quantidade}"
+                    th:text="${c.uid + ' | ' + (c.partNumber != null ? c.partNumber : c.codigo) + ' (Saldo sistema: ' + c.quantidade + ' un.)'}"></option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="audOp">Ordem de Produção (OP) *</label>
+          <input id="audOp" type="text" name="ordemProducao" class="input-mono" placeholder="Ex.: OP-2026-084" required>
+        </div>
+
+        <div class="campo">
+          <label for="audBom">Consumo Teórico BOM (un.) *</label>
+          <input id="audBom" type="number" name="consumoTeoricoBom" min="1" class="input-mono" placeholder="Ex.: 1000" required>
+        </div>
+
+        <div class="campo">
+          <label for="audSaldoRx">Saldo Real Raio-X (un.) *</label>
+          <input id="audSaldoRx" type="number" name="saldoRealRaioX" min="0" class="input-mono" placeholder="Ex.: 820" required>
+        </div>
+
+        <div class="campo campo-largo">
+          <label for="audObs">Observação / Feeder / Pick-and-Place</label>
+          <input id="audObs" type="text" name="observacao" maxlength="140" placeholder="Ex.: Retorno Feeder #04 — Linha SMT-02">
+        </div>
+
+        <div class="auditoria-preview-bar campo-largo">
+          <div>
+            <span class="subtexto">Saldo antes da OP: <strong id="audPrevAnterior" class="codigo">—</strong></span>
+            <span class="subtexto"> • Consumo real aferido: <strong id="audPrevConsumo" class="codigo">—</strong></span>
+            <span class="subtexto"> • Divergência calculada: <strong id="audPrevPct" class="codigo">—</strong></span>
+          </div>
+          <span id="audPrevBadge" class="status badge-lacrado">Aguardando parâmetros</span>
+        </div>
+
+        <div class="acoes-form campo-largo">
+          <button class="botao primario" type="submit">Registrar Devolução e Auditar BOM</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="painel">
+    <div class="painel-topo">
+      <div>
+        <h2>Histórico recente</h2>
+        <p>Lançamentos de entrada, kitting, conferência Raio-X e auditoria de refugo BOM.</p>
+      </div>
+      <div class="filtros-status">
+        <a class="pill-filtro" th:classappend="${filtro != 'alertas' ? ' ativo' : ''}"
+           th:href="@{/movimentacoes(aba=${abaAtiva})}">Todas movimentações</a>
+        <a class="pill-filtro" th:classappend="${filtro == 'alertas' ? ' ativo' : ''}"
+           th:href="@{/movimentacoes(filtro='alertas', aba=${abaAtiva})}"
+           th:text="${'Alertas de Refugo (>0,5%) (' + totalAlertasRefugo + ')'}">Alertas de Refugo</a>
+      </div>
+    </div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Data / Hora</th>
+            <th>Tipo</th>
+            <th>UID / Código</th>
+            <th>Componente</th>
+            <th class="num">Qtd.</th>
+            <th class="num">Saldo (Ant. → Final)</th>
+            <th>OP / Auditoria BOM</th>
+            <th>Responsável</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="mov : ${movimentacoes}" th:classappend="${mov.alertaRefugo ? ' linha-alerta-refugo' : ''}">
+            <td th:text="${#temporals.format(mov.dataHora, 'dd/MM/yyyy HH:mm')}"></td>
+            <td>
+              <span class="status"
+                    th:classappend="${mov.tipo.name() == 'ENTRADA' ? ' status-ok' : (mov.tipo.name() == 'SAIDA' ? ' status-baixo' : ' status-rx')}"
+                    th:text="${mov.tipo.descricao}"></span>
+            </td>
+            <td>
+              <span class="codigo" th:text="${mov.componente.uid != null ? mov.componente.uid : mov.componente.codigo}"></span>
+              <small class="subtexto" th:text="${mov.componente.codigo}"></small>
+            </td>
+            <td th:text="${mov.componente.nome}"></td>
+            <td class="num" th:text="${mov.quantidade}"></td>
+            <td class="num">
+              <span th:text="${mov.saldoAnterior}"></span> → <strong th:text="${mov.saldoResultante}"></strong>
+            </td>
+            <td>
+              <div th:if="${mov.ordemProducao != null}" class="status-empilhado">
+                <span class="codigo" th:text="${mov.ordemProducao}"></span>
+                <small class="subtexto" th:if="${mov.auditoriaBom}"
+                       th:text="${'BOM ' + mov.consumoTeoricoBom + ' / Real ' + mov.consumoRealRaioX + ' (' + #numbers.formatDecimal(mov.percentualDivergencia, 1, 2, 'COMMA') + '%)'}"></small>
+                <span th:if="${mov.alertaRefugo}" class="badge-alerta-refugo">ALERTA FEEDER / REFUGO (&gt;0,5%)</span>
+                <span th:if="${mov.auditoriaBom and !mov.alertaRefugo}" class="status status-ok">CONFORME (&lt;=0,5%)</span>
+              </div>
+              <span th:if="${mov.ordemProducao == null}" class="subtexto">—</span>
+            </td>
+            <td th:text="${mov.usuarioResponsavel != null and !mov.usuarioResponsavel.isEmpty() ? mov.usuarioResponsavel : '—'}"></td>
+            <td class="col-obs" th:text="${mov.observacao != null and !mov.observacao.isEmpty() ? mov.observacao : '—'}"></td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(movimentacoes)}">
+            <td colspan="9" class="vazio">Nenhuma movimentação registrada para o filtro selecionado.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+<script>
+  (function () {
+    const btnPadrao = document.getElementById('tabBtnPadrao');
+    const btnAuditoria = document.getElementById('tabBtnAuditoria');
+    const painelPadrao = document.getElementById('painelTabPadrao');
+    const painelAuditoria = document.getElementById('painelTabAuditoria');
+
+    function ativarAba(aba) {
+      const ehAud = aba === 'auditoria';
+      btnPadrao.classList.toggle('ativo', !ehAud);
+      btnAuditoria.classList.toggle('ativo', ehAud);
+      painelPadrao.hidden = ehAud;
+      painelAuditoria.hidden = !ehAud;
+    }
+
+    if (btnPadrao && btnAuditoria) {
+      btnPadrao.addEventListener('click', function () { ativarAba('padrao'); });
+      btnAuditoria.addEventListener('click', function () { ativarAba('auditoria'); });
+    }
+
+    const selUid = document.getElementById('audUid');
+    const inBom = document.getElementById('audBom');
+    const inRx = document.getElementById('audSaldoRx');
+    const elAnt = document.getElementById('audPrevAnterior');
+    const elCons = document.getElementById('audPrevConsumo');
+    const elPct = document.getElementById('audPrevPct');
+    const elBadge = document.getElementById('audPrevBadge');
+
+    function atualizarPreviewAuditoria() {
+      if (!selUid || !inBom || !inRx) return;
+      const opt = selUid.options[selUid.selectedIndex];
+      const saldoAnt = opt && opt.dataset.saldo ? Number(opt.dataset.saldo) : null;
+      const bom = inBom.value !== '' ? Number(inBom.value) : null;
+      const rx = inRx.value !== '' ? Number(inRx.value) : null;
+
+      elAnt.textContent = saldoAnt !== null ? (saldoAnt + ' un.') : '—';
+
+      if (saldoAnt === null || bom === null || bom <= 0 || rx === null || rx < 0) {
+        elCons.textContent = '—';
+        elPct.textContent = '—';
+        elBadge.textContent = 'Aguardando parâmetros';
+        elBadge.className = 'status badge-lacrado';
+        return;
+      }
+
+      if (rx > saldoAnt) {
+        elCons.textContent = 'Inválido (> saldo)';
+        elPct.textContent = '—';
+        elBadge.textContent = 'Saldo real excede saldo atual';
+        elBadge.className = 'status status-baixo';
+        return;
+      }
+
+      const consumoReal = saldoAnt - rx;
+      const pct = (Math.abs(consumoReal - bom) * 100.0) / bom;
+      elCons.textContent = consumoReal + ' un.';
+      elPct.textContent = pct.toFixed(2).replace('.', ',') + '%';
+
+      if (pct > 0.5) {
+        elBadge.textContent = 'ALERTA FEEDER / REFUGO (>0,5%)';
+        elBadge.className = 'badge-alerta-refugo';
+      } else {
+        elBadge.textContent = 'CONFORME (<=0,5%)';
+        elBadge.className = 'status status-ok';
+      }
+    }
+
+    if (selUid && inBom && inRx) {
+      selUid.addEventListener('change', atualizarPreviewAuditoria);
+      inBom.addEventListener('input', atualizarPreviewAuditoria);
+      inRx.addEventListener('input', atualizarPreviewAuditoria);
+    }
+  })();
+</script>
+</body>
+</html>

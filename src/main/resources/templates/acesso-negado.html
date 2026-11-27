@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acesso Restrito | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho('')}"></header>
+
+<main class="container container-form">
+  <section class="painel formulario-painel">
+    <span class="sobretitulo">Permissão insuficiente</span>
+    <h1>Acesso restrito para o seu perfil</h1>
+    <p style="margin-bottom: 18px;">
+      Sua conta não possui autorização para executar esta ação ou acessar este módulo.
+      Caso precise de acesso, solicite ao Gestor de Almoxarifado.
+    </p>
+    <a class="botao primario" th:href="@{/}">Voltar para Visão Geral</a>
+  </section>
+
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitting OP (FIFO) | MSCN</title>
+  <link rel="icon" type="image/png" th:href="@{/img/favicon.png}">
+  <link rel="stylesheet" th:href="@{/css/estilo.css}">
+</head>
+<body>
+<header th:replace="~{fragments/layout :: cabecalho(${paginaAtiva})}"></header>
+
+<main class="container">
+  <section class="cabecalho">
+    <div>
+      <span class="sobretitulo">Separação para Linha SMT • Regra FIFO</span>
+      <h1>Kitting Inteligente (FIFO)</h1>
+      <p>Seleção automatizada de carretéis priorizando pontas fracionadas (menor saldo) seguidas dos lotes mais antigos em estoque.</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <a class="botao secundario" th:href="@{/estacao-operacao}">Estação Raio-X / IA</a>
+      <a class="botao secundario" th:href="@{/movimentacoes(aba='auditoria')}">Auditoria BOM</a>
+    </div>
+  </section>
+
+  <div th:if="${sucesso}" class="alerta sucesso" th:text="${sucesso}"></div>
+  <div th:if="${erro}" class="alerta erro" th:text="${erro}"></div>
+
+  <section th:if="${resultadoBaixa != null}" class="painel resultado-estacao-card">
+    <div class="painel-topo">
+      <div>
+        <span class="sobretitulo">Ordem Atendida • Coleta Confirmada</span>
+        <h2 th:text="${resultadoBaixa.ordemProducao() + ' — ' + resultadoBaixa.partNumber()}">OP Confirmada</h2>
+        <p th:text="${'Total baixado para linha SMT: ' + resultadoBaixa.totalRetirado() + ' un. Todos os carretéis selecionados foram marcados como FRACIONADO.'}"></p>
+      </div>
+      <a class="botao secundario" th:href="@{/movimentacoes(aba='auditoria')}">Registrar Devolução / Auditoria BOM</a>
+    </div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>UID</th>
+            <th>Endereço de Coleta</th>
+            <th>Lote</th>
+            <th class="num">Qtd. Retirada</th>
+            <th class="num">Saldo Restante</th>
+            <th>Condição Atual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="item : ${resultadoBaixa.itensRetirados()}">
+            <td class="codigo" th:text="${item.uid()}"></td>
+            <td><span class="endereco-tag" th:text="${item.enderecoEstoque()}"></span></td>
+            <td class="codigo" th:text="${item.lote() != null ? item.lote() : '—'}"></td>
+            <td class="num"><strong th:text="${item.quantidadeRetirar()}"></strong></td>
+            <td class="num" th:text="${item.saldoPosRetirada()}"></td>
+            <td><span class="status badge-fracionado">MARCADO FRACIONADO</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="painel">
+    <div class="painel-topo">
+      <div>
+        <h2>Parametrizar Ordem de Produção (OP)</h2>
+        <p>Selecione o Part Number e a demanda da linha SMT para gerar o roteiro exato de retirada no almoxarifado.</p>
+      </div>
+    </div>
+
+    <div class="kitting-regra-bar">
+      <span><strong>Regra de Priorização Ativa:</strong> 1º Carretéis <code>FRACIONADO</code> (menor saldo para zerar pontas) • 2º Carretéis <code>LACRADO</code> por data de entrada mais antiga (<code>FIFO</code>).</span>
+    </div>
+
+    <div th:if="${#lists.isEmpty(partNumbers)}" class="alerta">
+      <span>Nenhum Part Number com saldo disponível no momento. Cadastre carretéis na Estação Raio-X / IA ou carregue os dados de demonstração:</span>
+      <form th:action="@{/cenario-mscn/carregar}" method="post" class="form-inline-acao" style="margin-left: 8px;">
+        <input type="hidden" name="origem" value="/kitting">
+        <button type="submit" class="botao btn-cenario">Cenário MSCN</button>
+      </form>
+    </div>
+
+    <form th:action="@{/kitting}" method="get" class="kitting-form-grid">
+      <div class="campo">
+        <label for="partNumber">Part Number (MPN) *</label>
+        <select id="partNumber" name="partNumber" class="input-mono" required>
+          <option value="">Selecione um Part Number em estoque...</option>
+          <option th:each="pn : ${partNumbers}"
+                  th:value="${pn}"
+                  th:text="${pn}"
+                  th:selected="${partNumberSelecionado == pn}"></option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="ordemProducao">Ordem de Produção (OP) *</label>
+        <input id="ordemProducao" type="text" name="ordemProducao" class="input-mono"
+               th:value="${ordemProducao}" placeholder="Ex.: OP-2026-084" required>
+      </div>
+
+      <div class="campo">
+        <label for="quantidade">Quantidade Necessária (un.) *</label>
+        <input id="quantidade" type="number" name="quantidade" min="1" class="input-mono"
+               th:value="${quantidade}" placeholder="Ex.: 3000" required>
+      </div>
+
+      <button type="submit" class="botao primario">Gerar Plano de Separação</button>
+    </form>
+  </section>
+
+  <section th:if="${plano != null}" class="painel">
+    <div class="painel-topo">
+      <div>
+        <span class="sobretitulo">Plano de Separação Gerado</span>
+        <h2 th:text="${plano.ordemProducao() + ' • ' + plano.partNumber()}">Plano</h2>
+        <p>Ordem obrigatória de coleta para zerar pontas fracionadas e cumprir FIFO.</p>
+      </div>
+      <span class="status"
+            th:classappend="${plano.estoqueSuficiente() ? ' status-ok' : ' status-baixo'}"
+            th:text="${plano.estoqueSuficiente() ? 'ESTOQUE SUFICIENTE' : 'SALDO INSUFICIENTE'}"></span>
+    </div>
+
+    <div class="resumo">
+      <div class="resumo-card destaque">
+        <span>Quantidade solicitada (OP)</span>
+        <strong th:text="${plano.quantidadeSolicitada()}">0</strong>
+        <small>Unidades exigidas pela linha</small>
+      </div>
+      <div class="resumo-card">
+        <span>Total alocado no plano</span>
+        <strong th:text="${plano.quantidadeAtendida()}">0</strong>
+        <small th:text="${plano.itens().size() + ' carretel(éis) selecionado(s)'}"></small>
+      </div>
+      <div class="resumo-card" th:classappend="${plano.estoqueSuficiente() ? '' : ' critico'}">
+        <span>Saldo total disponível (PN)</span>
+        <strong th:text="${plano.saldoTotalDisponivel()}">0</strong>
+        <small>Soma de todos os carretéis ativos</small>
+      </div>
+    </div>
+
+    <div th:if="${!plano.estoqueSuficiente()}" class="alerta erro"
+         th:text="${'Déficit de ' + (plano.quantidadeSolicitada() - plano.quantidadeAtendida()) + ' un. para atender integralmente a ' + plano.ordemProducao() + '.'}"></div>
+
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ordem</th>
+            <th>UID</th>
+            <th>Endereço Físico</th>
+            <th>Lote / Entrada (FIFO)</th>
+            <th>Condição / Critério</th>
+            <th class="num">Disponível</th>
+            <th class="num">Retirar p/ OP</th>
+            <th class="num">Saldo Pós-Baixa</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="item : ${plano.itens()}">
+            <td><span class="ordem-badge" th:text="${'#' + item.prioridadeOrdem()}"></span></td>
+            <td>
+              <span class="codigo" th:text="${item.uid()}"></span>
+              <small class="subtexto" th:text="${item.nome()}"></small>
+            </td>
+            <td><span class="endereco-tag" th:text="${item.enderecoEstoque()}"></span></td>
+            <td>
+              <span class="codigo" th:text="${item.lote() != null ? item.lote() : '—'}"></span>
+              <small class="subtexto"
+                     th:text="${item.dataEntrada() != null ? 'Entrada: ' + #temporals.format(item.dataEntrada(), 'dd/MM/yyyy') : 'Entrada: —'}"></small>
+            </td>
+            <td>
+              <span class="status"
+                    th:classappend="${item.carretelAberto() ? ' badge-fracionado' : ' badge-lacrado'}"
+                    th:text="${item.carretelAberto() ? 'FRACIONADO' : 'LACRADO'}"></span>
+              <small class="subtexto" th:text="${item.motivoPrioridade()}"></small>
+            </td>
+            <td class="num" th:text="${item.saldoDisponivel()}"></td>
+            <td class="num"><strong class="qtd-retirar-destaque" th:text="${item.quantidadeRetirar()}"></strong></td>
+            <td class="num" th:text="${item.saldoPosRetirada()}"></td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(plano.itens())}">
+            <td colspan="8" class="vazio">Nenhum carretel com saldo positivo disponível para este Part Number.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <form th:if="${plano.estoqueSuficiente()}" th:action="@{/kitting/confirmar}" method="post" class="acoes-form separador">
+      <input type="hidden" name="partNumber" th:value="${plano.partNumber()}">
+      <input type="hidden" name="ordemProducao" th:value="${plano.ordemProducao()}">
+      <input type="hidden" name="quantidade" th:value="${plano.quantidadeSolicitada()}">
+      <button type="submit" class="botao primario">Confirmar Baixa para Linha SMT</button>
+    </form>
+  </section>
+
+  <footer th:replace="~{fragments/layout :: rodape}"></footer>
+</main>
+</body>
+</html>
